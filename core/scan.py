@@ -9,7 +9,7 @@ from typing import Callable, Iterator
 from core.hashing import is_file_hash, is_path_hash
 
 
-# 未知文件，与游戏无关，疑似为 GARbro 提取时的 bug（沿用 tools/get_progress_percent.py 的处理）
+# 未知文件，与游戏无关，疑似为 GARbro 提取时的 bug（沿用原进度统计脚本的处理）
 IGNORED_FILES = frozenset({"2EA4AAEC6A09F9D17E2A5A7AC422FB64B6A42195C55CF6772FB30C0FA0120C8D"})
 
 
@@ -81,7 +81,7 @@ class ScanStats:
 
     @property
     def overall_ratio(self) -> float:
-        """与 tools/get_progress_percent.py 相同的口径：文件和目录合计。"""
+        """与原进度统计脚本相同的口径：文件和目录合计。"""
         return self._ratio(self.hashed_files + self.hashed_dirs, self.total_files + self.total_dirs)
 
     def to_json(self) -> dict:

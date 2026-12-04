@@ -1,10 +1,23 @@
-from core.hashing import get_file_hash, get_path_hash
+import os
+
+from core.hashing import get_file_hash, get_path_hash, is_file_hash, is_path_hash
 from core.history import HistoryEntry, append_history, history_path_for, load_history
 from core.pipeline import run_round
 from core.project import Project
 from core.scan import IGNORED_FILES, scan_stats, scan_tree, stats_of, top_hashed_dirs
 from devtools.mock_game import generate_mock_game
-from tools.get_progress_percent import get_progress_percent
+
+
+def get_progress_percent(root_dir) -> float:
+    """原 tools/get_progress_percent.py 的独立实现，用来交叉核对 scan_tree 的统计口径。"""
+    total = hashed = 0
+    for _root, dirs, files in os.walk(root_dir):
+        total += len(dirs)
+        hashed += sum(is_path_hash(d) for d in dirs)
+        files = [f for f in files if f not in IGNORED_FILES]
+        total += len(files)
+        hashed += sum(is_file_hash(f) for f in files)
+    return 1 - hashed / total
 
 
 def test_scan_counts_match_progress_tool(hash_backend, tmp_path):

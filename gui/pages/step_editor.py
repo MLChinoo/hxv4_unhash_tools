@@ -102,6 +102,7 @@ class StepEditor(QWidget):
 
         document.stepEdited.connect(self._on_step_edited)
         document.settingsChanged.connect(self.refresh_status)
+        document.restored.connect(self._reload)
 
     # ---------- 加载 ----------
 
@@ -125,6 +126,11 @@ class StepEditor(QWidget):
             self._set_widget_value(widget, step.params.get(name))
         self._loading = False
         self.refresh_status()
+
+    def _reload(self) -> None:
+        """撤销 / 重做后重新载入当前步骤（若它仍在项目中）。"""
+        if self.step is not None and self.step in self.document.project.steps:
+            self.set_step(self.step)
 
     def _build_params(self, params: tuple[ProviderParam, ...]) -> None:
         while self.params_form.rowCount():
@@ -254,6 +260,7 @@ class ProjectSettingsEditor(QWidget):
         layout.addWidget(self.issues)
 
         document.projectReplaced.connect(self.load)
+        document.restored.connect(self.load)
         document.settingsChanged.connect(self.refresh_derived)
         document.stepsChanged.connect(self.refresh_derived)
         document.stepEdited.connect(lambda _: self.refresh_derived())

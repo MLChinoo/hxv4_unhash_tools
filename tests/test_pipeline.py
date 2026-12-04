@@ -16,7 +16,7 @@ from core.pipeline import (
 )
 from core.project import Project, ProjectError, Step
 from devtools.mock_game import MANIFEST_NAME, generate_mock_game
-from tools.get_progress_percent import get_progress_percent
+from core.scan import scan_stats
 
 
 def _snapshot(directory: Path) -> list[str]:
@@ -46,11 +46,11 @@ def test_dry_run_changes_nothing(mock):
 
 def test_two_rounds_restore_names(mock):
     project = Project.load(mock.project_path)
-    progress = [get_progress_percent(str(mock.game_dir))]
+    progress = [scan_stats(mock.game_dir).overall_ratio]
 
     first = run_round(project, 1, dry_run=False)
     assert first.executed.errors == []
-    progress.append(get_progress_percent(str(mock.game_dir)))
+    progress.append(scan_stats(mock.game_dir).overall_ratio)
     assert (mock.game_dir / "data" / "main" / "cglist.csv").is_file()
     assert not (mock.game_dir / "data" / "evimage" / "ev001a.png").exists()
     # 第二轮的输入在第一轮时还不存在，应被跳过而非报错
@@ -59,7 +59,7 @@ def test_two_rounds_restore_names(mock):
     second = run_round(project, 2, dry_run=False)
     assert second.collected.errors == []
     assert all(s.skipped is None for s in second.collected.steps)
-    progress.append(get_progress_percent(str(mock.game_dir)))
+    progress.append(scan_stats(mock.game_dir).overall_ratio)
     for name in ("data/evimage/ev001a.png", "data/sd/sd001a02.png", "bgm/bgm/bgm02.ogg", "data/rule/rule_wipe01.png"):
         assert (mock.game_dir / name).is_file(), name
 

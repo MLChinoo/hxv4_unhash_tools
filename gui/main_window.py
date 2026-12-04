@@ -26,8 +26,9 @@ from gui.pages.browser_page import BrowserPage
 from gui.pages.hxnames_page import HxNamesPage
 from gui.pages.overview_page import OverviewPage
 from gui.pages.pipeline_page import PipelinePage
-from gui.pages.placeholder import PlaceholderPage
 from gui.pages.run_page import RunPage
+from gui.pages.tools_page import ToolsPage
+from gui.preferences import SettingsDialog, activate_hash_backend
 from gui.runner import PipelineRunner
 
 
@@ -35,20 +36,13 @@ APP_TITLE = "hxv4 unhash tools"
 MAX_RECENT = 8
 PROJECT_FILTER = f"hxv4 项目 (*{PROJECT_SUFFIX});;所有文件 (*)"
 
-# (导航名称, 计划实现的阶段)；除「工具」外均已实现
-PAGES = (
-    ("概览", 4),
-    ("流水线", 2),
-    ("预览与执行", 3),
-    ("目录浏览", 4),
-    ("HxNames", 4),
-    ("工具", 5),
-)
+PAGES = ("概览", "流水线", "预览与执行", "目录浏览", "HxNames", "工具")
 OVERVIEW_INDEX = 0
 PIPELINE_INDEX = 1
 RUN_INDEX = 2
 BROWSER_INDEX = 3
 HXNAMES_INDEX = 4
+TOOLS_INDEX = 5
 
 
 class MainWindow(QMainWindow):
@@ -76,16 +70,20 @@ class MainWindow(QMainWindow):
         self.overview_page = OverviewPage(self.document, self.runner)
         self.browser_page = BrowserPage(self.document, self.runner)
         self.hxnames_page = HxNamesPage(self.document, self.runner)
+        self.tools_page = ToolsPage(self.document, self.runner)
         implemented = {
             OVERVIEW_INDEX: self.overview_page,
             PIPELINE_INDEX: self.pipeline_page,
             RUN_INDEX: self.run_page,
             BROWSER_INDEX: self.browser_page,
             HXNAMES_INDEX: self.hxnames_page,
+            TOOLS_INDEX: self.tools_page,
         }
-        for index, (title, phase) in enumerate(PAGES):
+        for index, title in enumerate(PAGES):
+            page = implemented[index]
+            assert page.title == title, (page.title, title)
             self.nav.addItem(title)
-            self.pages.addWidget(implemented.get(index) or PlaceholderPage(title, phase))
+            self.pages.addWidget(page)
         self.nav.currentRowChanged.connect(self.pages.setCurrentIndex)
         self.nav.setCurrentRow(PIPELINE_INDEX)
 
@@ -95,8 +93,9 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.pages, 1)
         self.setCentralWidget(central)
 
-        self.backend_label = QLabel(f"哈希后端：{hash_backend_name}")
+        self.backend_label = QLabel()
         self.statusBar().addPermanentWidget(self.backend_label)
+        self.set_hash_backend_name(hash_backend_name)
 
         self.log_panel = LogPanel(log_handler)
         self.log_dock = QDockWidget("日志", self)
@@ -111,6 +110,9 @@ class MainWindow(QMainWindow):
         self.overview_page.openDirectory.connect(self.show_directory)
         self.hxnames_page.hxnamesChanged.connect(self.browser_page.mark_stale)
         self.hxnames_page.hxnamesChanged.connect(self.overview_page.mark_stale)
+        self.tools_page.hxnamesChanged.connect(self.hxnames_page.mark_stale)
+        self.tools_page.hxnamesChanged.connect(self.browser_page.mark_stale)
+        self.tools_page.hxnamesChanged.connect(self.overview_page.mark_stale)
         self.runner.started.connect(lambda kind: self.statusBar().showMessage("正在预览…" if kind == "preview" else "正在执行重命名…"))
         self.runner.stopped.connect(lambda _: self.statusBar().clearMessage())
 
@@ -140,7 +142,17 @@ class MainWindow(QMainWindow):
         file_menu.addAction(self._action("保存", self.save, QKeySequence.StandardKey.Save))
         file_menu.addAction(self._action("另存为…", self.save_as_dialog, QKeySequence.StandardKey.SaveAs))
         file_menu.addSeparator()
+        file_menu.addAction(self._action("设置…", self.open_settings, QKeySequence.StandardKey.Preferences))
+        file_menu.addSeparator()
         file_menu.addAction(self._action("退出", self.close, QKeySequence.StandardKey.Quit))
+
+        edit_menu = self.menuBar().addMenu("编辑(&E)")
+        self.undo_action = self._action("撤销", self.document.undo, QKeySequence.StandardKey.Undo)
+        self.redo_action = self._action("重做", self.document.redo, QKeySequence.StandardKey.Redo)
+        edit_menu.addAction(self.undo_action)
+        edit_menu.addAction(self.redo_action)
+        self.document.undoStateChanged.connect(self._update_undo_actions)
+        self._update_undo_actions()
 
         view_menu = self.menuBar().addMenu("视图(&V)")
         view_menu.addAction(self._action("刷新步骤状态", self.pipeline_page.refresh, QKeySequence.StandardKey.Refresh))
@@ -256,6 +268,42 @@ class MainWindow(QMainWindow):
             return str(self.document.path.parent)
         recent = self.recent_files()
         return str(Path(recent[0]).parent) if recent else ""
+
+    # ---------- 设置 ----------
+
+    def open_settings(self) -> bool:
+        dialog = SettingsDialog(self.settings, self)
+        if dialog.exec() != SettingsDialog.DialogCode.Accepted:
+            return False
+        return self.apply_settings(dialog)
+
+    def apply_settings(self, dialog: SettingsDialog) -> bool:
+        backend = dialog.selected_hash_backend()
+        if backend != self.hash_backend_name:
+            if self.runner.is_running:
+                QMessageBox.warning(self, "无法切换哈希后端", "预览或重命名正在进行，请完成后再切换。")
+                return False
+            try:
+                activate_hash_backend(backend)
+            except Exception as error:  # DLL 加载失败的异常类型因平台而异
+                QMessageBox.warning(self, "无法切换哈希后端", f"{backend} 后端加载失败，仍使用 {self.hash_backend_name}：\n{error}")
+                return False
+            self.set_hash_backend_name(backend)
+            self.tools_page.check_environment()
+            self.hxnames_page.recalculate()
+        dialog.save()
+        return True
+
+    def set_hash_backend_name(self, name: str) -> None:
+        self.hash_backend_name = name
+        self.backend_label.setText(f"哈希后端：{name}")
+
+    def _update_undo_actions(self) -> None:
+        undo, redo = self.document.undo_text(), self.document.redo_text()
+        self.undo_action.setEnabled(self.document.can_undo())
+        self.undo_action.setText(f"撤销「{undo}」" if undo else "撤销")
+        self.redo_action.setEnabled(self.document.can_redo())
+        self.redo_action.setText(f"重做「{redo}」" if redo else "重做")
 
     # ---------- 页面 ----------
 

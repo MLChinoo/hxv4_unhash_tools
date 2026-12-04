@@ -6,11 +6,12 @@ import csv
 
 from plain_dict import PlainDict
 from plaintext_providers import register
+from utils.file_utils import open_text
 
 
 @register(name="from_imageevalmap_csv", round=2)
 def collect(self: PlainDict, imageevalmap_csv_filepath, file_encoding: str = "utf-16le"):
-    with open(imageevalmap_csv_filepath, mode="r", encoding=file_encoding) as f:
+    with open_text(imageevalmap_csv_filepath, encoding=file_encoding) as f:
         imageevalmap_csv = csv.reader(f)
         for row in imageevalmap_csv:
             if not row:

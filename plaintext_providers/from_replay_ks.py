@@ -10,6 +10,7 @@ from itertools import product
 
 from plain_dict import PlainDict
 from plaintext_providers import register
+from utils.file_utils import open_text
 
 
 logger = logging.getLogger(__name__)
@@ -21,7 +22,7 @@ def collect(self: PlainDict, replay_ks_filepath, file_encoding: str = "utf-16le"
     locales = ("", "jp_", "en_", "cn_", "tw_")
     extensions = ("mp4", "wmv", "amv", "webm")
     pattern = r'\[(?:sysmovie|edmovie)\s+file=([^\s\]]+)\s*\]'
-    with open(replay_ks_filepath, mode="r", encoding=file_encoding) as f:
+    with open_text(replay_ks_filepath, encoding=file_encoding) as f:
         replay_ks = f.read()
     if replay_ks == "":
         logger.error("[replay.ks] 无法读取")

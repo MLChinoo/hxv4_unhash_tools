@@ -6,11 +6,12 @@ import csv
 
 from plain_dict import PlainDict
 from plaintext_providers import register
+from utils.file_utils import open_text
 
 
 @register(name="from_soundgain_csv", round=2)
 def collect(self: PlainDict, soundgain_csv_filepath, file_encoding: str):
-    with open(soundgain_csv_filepath, mode="r", encoding=file_encoding) as f:
+    with open_text(soundgain_csv_filepath, encoding=file_encoding) as f:
         soundgain_csv = csv.reader(f)
         for row in soundgain_csv:
             if not row:

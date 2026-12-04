@@ -6,11 +6,12 @@ import csv
 
 from plain_dict import PlainDict
 from plaintext_providers import register
+from utils.file_utils import open_text
 
 
 @register(name="from_savelist_csv", round=2)
 def collect(self: PlainDict, savelist_csv_filepath, file_encoding: str = "utf-16le"):
-    with open(savelist_csv_filepath, mode="r", encoding=file_encoding) as f:
+    with open_text(savelist_csv_filepath, encoding=file_encoding) as f:
         savelist_csv = csv.reader(f)
         for row in savelist_csv:
             if len(row) == 0:

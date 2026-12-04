@@ -2,6 +2,23 @@ import hashlib
 import os
 import shutil
 
+BOM = "\ufeff"
+
+
+def open_text(path, encoding: str, **kwargs):
+    """以文本方式打开文件，并跳过开头的 BOM。
+
+    游戏数据多为带 BOM 的 UTF-16LE，而 ``utf-16le`` / ``utf-8`` 解码时会把 BOM 留作第一个字符，
+    导致首行的 ``#`` 注释、表头等判断失效。"""
+    file = open(path, mode="r", encoding=encoding, **kwargs)
+    try:
+        if file.read(1) != BOM:
+            file.seek(0)
+    except BaseException:
+        file.close()
+        raise
+    return file
+
 
 def files_identical(fp1: str, fp2: str, chunk=8192) -> bool:
     """快速判断两个文件是否完全一致（大小+hash）。"""

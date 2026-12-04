@@ -9,6 +9,7 @@ import re
 
 from plain_dict import PlainDict
 from plaintext_providers import register
+from utils.file_utils import open_text
 
 
 logger = logging.getLogger(__name__)
@@ -20,7 +21,7 @@ def collect(self: PlainDict, krkrdump_dir):
         if all((filename.startswith("KrkrDump-"), filename.endswith(".log"))):
             logger.info(f"current log: {filename}")
             filepath = os.path.join(krkrdump_dir, filename)
-            with open(filepath, mode="r", encoding="UTF-8") as log_f:
+            with open_text(filepath, encoding="UTF-8") as log_f:
                 krkrdump_log = log_f.readlines()
             for line in krkrdump_log:
                     match = re.search(r'"([^"]*)"', line)

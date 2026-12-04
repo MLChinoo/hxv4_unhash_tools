@@ -7,13 +7,14 @@ from itertools import product
 
 from plain_dict import PlainDict
 from plaintext_providers import register
+from utils.file_utils import open_text
 
 
 @register(name="add_char_sys_voices", round=2)
 def collect(self: PlainDict, charvoice_csv_filepath: str, sysse_ini_filepath: str, file_encoding: str = "utf-16le"):
     def get_character_prefix(charvoice_csv_filepath: str) -> set[str]:
         prefixes = set()
-        with open(charvoice_csv_filepath, mode="r", encoding=file_encoding) as f:
+        with open_text(charvoice_csv_filepath, encoding=file_encoding) as f:
             charvoice_csv = csv.reader(f)
             for row in charvoice_csv:
                 if len(row) == 0:
@@ -25,7 +26,7 @@ def collect(self: PlainDict, charvoice_csv_filepath: str, sysse_ini_filepath: st
         return prefixes
     def get_sys_voice_filename_template(sysse_ini_filepath: str) -> set[str]:
         templates = set()
-        with open(sysse_ini_filepath, mode="r", encoding=file_encoding) as f:
+        with open_text(sysse_ini_filepath, encoding=file_encoding) as f:
             content = f.read()
         for line in content.splitlines():
             line = line.strip().replace("\ufeff", "")

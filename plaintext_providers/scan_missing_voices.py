@@ -12,6 +12,7 @@ from collections.abc import Iterable
 
 from plain_dict import PlainDict
 from plaintext_providers import register
+from utils.file_utils import open_text
 
 
 logger = logging.getLogger(__name__)
@@ -46,7 +47,7 @@ def collect(self: PlainDict, voice_dirs: Iterable, check_file_existence = False)
                         handle_voice_name(child.stem)
                     case ".csv":
                         if child.stem.startswith("bgv"):
-                            with open(child, mode="r", encoding="utf-16le") as f:
+                            with open_text(child, encoding="utf-16le") as f:
                                 bgv_csv = csv.reader(f)
                                 for row in bgv_csv:
                                     if len(row) > 0 and not row[0].replace("\ufeff", "").startswith("#"):

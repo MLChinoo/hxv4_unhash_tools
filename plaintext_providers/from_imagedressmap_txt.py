@@ -4,11 +4,12 @@
 
 from plain_dict import PlainDict
 from plaintext_providers import register
+from utils.file_utils import open_text
 
 
 @register(name="from_imagedressmap_txt", round=2)
 def collect(self: PlainDict, imagedressmap_txt_filepath, file_encoding: str):
-    with open(imagedressmap_txt_filepath, mode="r", encoding=file_encoding) as f:
+    with open_text(imagedressmap_txt_filepath, encoding=file_encoding) as f:
         content = f.read()
         for line in content.splitlines():
             line = line.strip().replace("\ufeff", "")

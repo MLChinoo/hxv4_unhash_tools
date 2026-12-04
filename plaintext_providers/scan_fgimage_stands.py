@@ -8,13 +8,14 @@ from pathlib import Path
 
 from plain_dict import PlainDict
 from plaintext_providers import register
+from utils.file_utils import open_text
 
 
 @register(name="scan_fgimage_stands", round=2, requires=("scan_psb_and_decompile",))
 def collect(self: PlainDict, fgimage_dir, file_encoding: str = "utf-16le"):
     for child in Path(fgimage_dir).rglob("*.stand"):
         if child.is_file():
-            with open(child, mode="r", encoding=file_encoding) as cf:
+            with open_text(child, encoding=file_encoding) as cf:
                 # TODO: refactor using TjsParser
                 filenames = re.findall(r"filename:'([^']+)'", cf.read())
                 for filename in filenames:

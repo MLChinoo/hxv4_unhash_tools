@@ -7,6 +7,7 @@ from pathlib import Path
 
 from plain_dict import PlainDict
 from plaintext_providers import register
+from utils.file_utils import open_text
 
 
 @register(name="scan_tjs_scripts_re", round=3)
@@ -16,7 +17,7 @@ def collect(self: PlainDict, tjs_dir: str, file_encoding: str):
     for child in Path(tjs_dir).rglob("*"):
         if not child.is_file() or not child.name.endswith(".tjs"):
             continue
-        with open(child, mode="r", encoding=file_encoding) as f:
+        with open_text(child, encoding=file_encoding) as f:
             content = f.read()
         if not content:
             continue

@@ -1,8 +1,11 @@
+import pytest
+
 from config import Config
 from core.pipeline import run_provider
 from plain_dict import PlainDict
 from plaintext_providers import PARAM_KIND_DIRS, PARAM_KIND_ENCODING, PARAM_KIND_FILE, get_all_providers, get_provider
 from tests.conftest import PROJECT_DIR
+from utils.file_utils import open_text
 
 
 def test_cglist_csv_ev_names(tmp_path):
@@ -17,6 +20,35 @@ def test_cglist_csv_ev_names(tmp_path):
     assert "ev001a_censored.png" in names
     assert "thum_ev001a.png" in names
     assert not any(".pngthum_" in name for name in names)
+    # 首行带 BOM 的注释不能被当成 cg 名
+    assert not any("comment" in name for name in names)
+
+
+def test_soundlist_csv_skips_bom_comment(tmp_path):
+    csv_path = tmp_path / "soundlist.csv"
+    csv_path.write_text("\ufeff# bgm list\nbgm01,day\n", encoding="utf-16le")
+    dictionary = PlainDict(config=Config(project_dir=PROJECT_DIR, rename_dir=tmp_path))
+
+    run_provider(dictionary, "from_soundlist_csv", soundlist_csv_filepath=csv_path)
+
+    assert "bgm01.ogg" in dictionary.filename_plaintexts
+    assert not any(name.startswith(("#", "\ufeff")) for name in dictionary.filename_plaintexts)
+
+
+@pytest.mark.parametrize(
+    "encoding, text",
+    [
+        ("utf-16le", "\ufeff#a\nb\n"),
+        ("utf-16le", "#a\nb\n"),
+        ("utf-8", "\ufeff#a\nb\n"),
+        ("utf-8", ""),
+    ],
+)
+def test_open_text_skips_bom(tmp_path, encoding, text):
+    path = tmp_path / "f.txt"
+    path.write_text(text, encoding=encoding)
+    with open_text(path, encoding) as file:
+        assert file.read() == text.removeprefix("\ufeff")
 
 
 def test_all_providers_have_metadata():

@@ -7,6 +7,7 @@ from pathlib import Path
 
 from plain_dict import PlainDict
 from plaintext_providers import register
+from utils.file_utils import open_text
 
 
 logger = logging.getLogger(__name__)
@@ -18,7 +19,7 @@ def collect(self: PlainDict, directory_hash_log_filepath: str, filename_hash_log
     filename_hash_log_filepath = Path(filename_hash_log_filepath)
     if filename_hash_log_filepath.exists():
         try:
-            with open(filename_hash_log_filepath, mode="r", encoding="utf-16le") as f:
+            with open_text(filename_hash_log_filepath, encoding="utf-16le") as f:
                 for line in f:
                     line = line.strip().replace("\ufeff", "")
                     if "##YSig##" not in line:
@@ -31,7 +32,7 @@ def collect(self: PlainDict, directory_hash_log_filepath: str, filename_hash_log
 
     if directory_hash_log_filepath.exists():
         try:
-            with open(directory_hash_log_filepath, mode="r", encoding="utf-16le") as f:
+            with open_text(directory_hash_log_filepath, encoding="utf-16le") as f:
                 for line in f:
                     line = line.strip().replace("\ufeff", "")
                     if "##YSig##" not in line:

@@ -14,7 +14,7 @@ from plaintext_providers import register
 logger = logging.getLogger(__name__)
 
 
-@register(name="scan_uipsd_pbds")
+@register(name="scan_uipsd_pbds", round=1)
 def collect(self: PlainDict, uipsd_dir: str):
     def is_valid_pbd(child: Path):
         if not (child.is_file()):

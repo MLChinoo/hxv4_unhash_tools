@@ -17,7 +17,7 @@ from plaintext_providers import register
 logger = logging.getLogger(__name__)
 
 
-@register(name="scan_missing_voices")
+@register(name="scan_missing_voices", round=4)
 def collect(self: PlainDict, voice_dirs: Iterable, check_file_existence = False):
     prefixes_map = {}  # anj_000: [4, 90] / anj_loop: [2, 64]
 

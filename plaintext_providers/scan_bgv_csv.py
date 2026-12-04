@@ -11,7 +11,7 @@ from plain_dict import PlainDict
 from plaintext_providers import register
 
 
-@register(name="scan_bgv_csv")
+@register(name="scan_bgv_csv", round=2, requires=("scan_psb_and_decompile",))
 def collect(self: PlainDict, voice_dir, file_encoding: str = "utf-16le"):
     for child in Path(voice_dir).rglob("*"):
         # 假设文件名以bgv开头，扩展名为.csv

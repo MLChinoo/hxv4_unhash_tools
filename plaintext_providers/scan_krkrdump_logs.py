@@ -14,7 +14,7 @@ from plaintext_providers import register
 logger = logging.getLogger(__name__)
 
 
-@register(name="from_krkrdump_logs")
+@register(name="from_krkrdump_logs", round=1)
 def collect(self: PlainDict, krkrdump_dir):
     for filename in os.listdir(krkrdump_dir):
         if all((filename.startswith("KrkrDump-"), filename.endswith(".log"))):

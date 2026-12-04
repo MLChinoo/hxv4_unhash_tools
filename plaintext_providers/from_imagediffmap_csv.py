@@ -12,7 +12,7 @@ from plaintext_providers import register
 logger = logging.getLogger(__name__)
 
 
-@register(name="from_imagediffmap_csv")
+@register(name="from_imagediffmap_csv", round=2)
 def collect(self: PlainDict, imagediffmap_csv_filepath, file_encoding: str = "utf-16le"):
     with open(imagediffmap_csv_filepath, mode="r", encoding=file_encoding) as f:
         imagediffmap_csv = csv.reader(f)

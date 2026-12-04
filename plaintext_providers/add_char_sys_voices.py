@@ -9,7 +9,7 @@ from plain_dict import PlainDict
 from plaintext_providers import register
 
 
-@register(name="add_char_sys_voices")
+@register(name="add_char_sys_voices", round=2)
 def collect(self: PlainDict, charvoice_csv_filepath: str, sysse_ini_filepath: str, file_encoding: str = "utf-16le"):
     def get_character_prefix(charvoice_csv_filepath: str) -> set[str]:
         prefixes = set()

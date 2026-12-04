@@ -10,7 +10,7 @@ from plain_dict import PlainDict
 from plaintext_providers import register
 
 
-@register(name="scan_unhashed_directory")
+@register(name="scan_unhashed_directory", round=1)
 def collect(self: PlainDict, base_dir: str):
     for root, dirs, files in os.walk(base_dir):
         rel_path = os.path.relpath(root, base_dir).replace("\\", "/")

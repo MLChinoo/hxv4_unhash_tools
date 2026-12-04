@@ -8,7 +8,7 @@ from plain_dict import PlainDict
 from plaintext_providers import register
 
 
-@register(name="from_filegain_csv")
+@register(name="from_filegain_csv", round=2)
 def collect(self: PlainDict, filegain_csv_filepath, file_encoding: str):
     with open(filegain_csv_filepath, mode="r", encoding=file_encoding) as f:
         filegain_csv = csv.reader(f)

@@ -14,7 +14,7 @@ from plaintext_providers import register
 logger = logging.getLogger(__name__)
 
 
-@register(name="from_chthum_index_pbd")
+@register(name="from_chthum_index_pbd", round=2)
 def collect(self: PlainDict, chthum_index_pbd_filepath):
     def is_valid_pbd(child: Path):
         if not (child.is_file() and child.suffix == ".pbd"):

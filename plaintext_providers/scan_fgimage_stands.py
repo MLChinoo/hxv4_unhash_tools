@@ -10,7 +10,7 @@ from plain_dict import PlainDict
 from plaintext_providers import register
 
 
-@register(name="scan_fgimage_stands")
+@register(name="scan_fgimage_stands", round=2, requires=("scan_psb_and_decompile",))
 def collect(self: PlainDict, fgimage_dir, file_encoding: str = "utf-16le"):
     for child in Path(fgimage_dir).rglob("*.stand"):
         if child.is_file():

@@ -1,0 +1,345 @@
+{
+  "format_version": 1,
+  "name": "Dracu-Riot!（Steam 版）",
+  "rename_dir": "",
+  "hxnames_file": "HxNames.lst",
+  "seed": {
+    "pathnames": [
+      "/"
+    ],
+    "filenames": [
+      "base.stage",
+      "cglist.csv",
+      "charvoice.csv",
+      "sysse.ini",
+      "_chthum_index.pbd",
+      "filegain.csv",
+      "imagediffmap.csv",
+      "imagedressmap.txt",
+      "imageevalmap.csv",
+      "imagemulti.txt",
+      "imagenamemap.txt",
+      "imagepropmap.txt",
+      "replay.ks",
+      "savelist.csv",
+      "scenelist.csv",
+      "soundgain.csv",
+      "soundlist.csv",
+      "systrans.ini"
+    ]
+  },
+  "steps": [
+    {
+      "provider": "scan_unhashed_directory",
+      "round": 1,
+      "enabled": true,
+      "params": {
+        "base_dir": "{rename_dir}"
+      },
+      "note": "从已经含有明文名称的目录树收集文件名和路径名，适合未加密版本、体验版或已部分还原的目录。"
+    },
+    {
+      "provider": "from_krkrdump_logs",
+      "round": 1,
+      "enabled": false,
+      "params": {
+        "krkrdump_dir": ""
+      },
+      "note": "从 KrkrDump 的运行日志中读取目录名和文件名。"
+    },
+    {
+      "provider": "from_cxdecextractor_logs",
+      "round": 1,
+      "enabled": false,
+      "params": {
+        "directory_hash_log_filepath": "",
+        "filename_hash_log_filepath": ""
+      },
+      "note": "从 CxdecExtractor 的两个运行日志中分别读取目录名和文件名。"
+    },
+    {
+      "provider": "scan_psb_and_decompile",
+      "round": 1,
+      "enabled": true,
+      "params": {
+        "scn_dir": "{rename_dir}"
+      },
+      "note": "按文件头扫描 .ks.scn 场景文件，反编译后使用结构化字段提取语音、图片、脚本等明文名称。"
+    },
+    {
+      "provider": "scan_psb_and_decompile_jsonpath",
+      "round": 1,
+      "enabled": false,
+      "params": {
+        "scn_dir": "{rename_dir}"
+      },
+      "note": "与上一项使用相同反编译准备流程，但通过 JSONPath 提取更广泛的引用；可按游戏情况二选一或同时使用。"
+    },
+    {
+      "provider": "scan_evimage_tlgrefs",
+      "round": 1,
+      "enabled": true,
+      "params": {
+        "evimage_dir": "{rename_dir}"
+      },
+      "note": "按文件头扫描 TLGref 立绘文件，并从二进制头部提取被引用的 TLG 文件名。"
+    },
+    {
+      "provider": "scan_uipsd_pbds",
+      "round": 1,
+      "enabled": true,
+      "params": {
+        "uipsd_dir": "{rename_dir}/data/uipsd"
+      },
+      "note": "按文件头扫描 uipsd PBD，提取 uipsd TLG文件名。"
+    },
+    {
+      "provider": "from_base_stage",
+      "round": 2,
+      "enabled": true,
+      "params": {
+        "base_stage_filepath": "{rename_dir}/data/bgimage/base.stage",
+        "file_encoding": "utf-16le"
+      },
+      "note": "解析已重命名的 base.stage，生成背景图片及其缩略图。"
+    },
+    {
+      "provider": "from_cglist_csv",
+      "round": 2,
+      "enabled": true,
+      "params": {
+        "cglist_csv_filepath": "{rename_dir}/data/main/cglist.csv",
+        "file_encoding": "utf-16le"
+      },
+      "note": "解析已重命名的 cglist.csv，生成 CG 及 SD 的图片文件名及其缩略图和存档缩略图。"
+    },
+    {
+      "provider": "add_char_sys_voices",
+      "round": 2,
+      "enabled": true,
+      "params": {
+        "charvoice_csv_filepath": "{rename_dir}/data/main/charvoice.csv",
+        "sysse_ini_filepath": "{rename_dir}/data/main/sysse.ini",
+        "file_encoding": "utf-16le"
+      },
+      "note": "联合 charvoice.csv 与 sysse.ini，为每个角色前缀组合其系统语音。"
+    },
+    {
+      "provider": "from_chthum_index_pbd",
+      "round": 2,
+      "enabled": true,
+      "params": {
+        "chthum_index_pbd_filepath": "{rename_dir}/upgrade/_chthum_index.pbd"
+      },
+      "note": "解析已重命名的 _chthum_index.pbd，提取角色缩略图文件名（多用于立绘鉴赏中）。"
+    },
+    {
+      "provider": "from_filegain_csv",
+      "round": 2,
+      "enabled": true,
+      "params": {
+        "filegain_csv_filepath": "{rename_dir}/data/main/filegain.csv",
+        "file_encoding": "utf-16le"
+      },
+      "note": "从 filegain.csv 提取部分音效名及背景音乐名。"
+    },
+    {
+      "provider": "from_imagediffmap_csv",
+      "round": 2,
+      "enabled": true,
+      "params": {
+        "imagediffmap_csv_filepath": "{rename_dir}/data/main/imagediffmap.csv",
+        "file_encoding": "utf-16le"
+      },
+      "note": "从 imagediffmap.csv 提取部分 CG 差分名及其存档缩略图。"
+    },
+    {
+      "provider": "from_imagedressmap_txt",
+      "round": 2,
+      "enabled": true,
+      "params": {
+        "imagedressmap_txt_filepath": "{rename_dir}/data/main/imagedressmap.txt",
+        "file_encoding": "utf-16le"
+      },
+      "note": "从 imagedressmap.txt 提取部分立绘 .stand 文件名。"
+    },
+    {
+      "provider": "from_imageevalmap_csv",
+      "round": 2,
+      "enabled": true,
+      "params": {
+        "imageevalmap_csv_filepath": "{rename_dir}/data/main/imageevalmap.csv",
+        "file_encoding": "utf-16le"
+      },
+      "note": "从 imageevalmap.csv 提取部分 CG 差分名。"
+    },
+    {
+      "provider": "from_imagemulti_txt",
+      "round": 2,
+      "enabled": true,
+      "params": {
+        "imagemulti_txt_filepath": "{rename_dir}/data/main/imagemulti.txt",
+        "file_encoding": "utf-16le"
+      },
+      "note": "从 imagemulti.txt 提取部分角色立绘名。"
+    },
+    {
+      "provider": "from_imagenamemap_txt",
+      "round": 2,
+      "enabled": true,
+      "params": {
+        "imagenamemap_txt_filepath": "{rename_dir}/data/main/imagenamemap.txt",
+        "file_encoding": "utf-16le"
+      },
+      "note": "从 imagenamemap.txt 提取部分 CG 名。"
+    },
+    {
+      "provider": "from_imagepropmap_txt",
+      "round": 2,
+      "enabled": true,
+      "params": {
+        "imagepropmap_txt_filepath": "{rename_dir}/data/main/imagepropmap.txt",
+        "file_encoding": "utf-16le"
+      },
+      "note": "从 imagepropmap.txt 提取部分资源名（多为剧情中使用的演出资源等）。"
+    },
+    {
+      "provider": "from_replay_ks",
+      "round": 2,
+      "enabled": true,
+      "params": {
+        "replay_ks_filepath": "{rename_dir}/data/scenario/replay.ks",
+        "file_encoding": "utf-16le"
+      },
+      "note": "从 replay.ks 提取 OP / ED 视频文件名。"
+    },
+    {
+      "provider": "from_savelist_csv",
+      "round": 2,
+      "enabled": true,
+      "params": {
+        "savelist_csv_filepath": "{rename_dir}/data/savelist.csv",
+        "file_encoding": "utf-16le"
+      },
+      "note": "从 savelist.csv 提取存档缩略图及对应普通缩略图候选。"
+    },
+    {
+      "provider": "from_scenelist_csv",
+      "round": 2,
+      "enabled": true,
+      "params": {
+        "scenelist_csv_filepath": "{rename_dir}/data/main/scenelist.csv",
+        "file_encoding": "utf-16le"
+      },
+      "note": "从 scenelist.csv 生成场景鉴赏缩略图。"
+    },
+    {
+      "provider": "from_soundgain_csv",
+      "round": 2,
+      "enabled": true,
+      "params": {
+        "soundgain_csv_filepath": "{rename_dir}/data/main/soundgain.csv",
+        "file_encoding": "utf-16le"
+      },
+      "note": "从 soundgain.csv 提取可能的音效名。"
+    },
+    {
+      "provider": "from_soundlist_csv",
+      "round": 2,
+      "enabled": true,
+      "params": {
+        "soundlist_csv_filepath": "{rename_dir}/data/main/soundlist.csv",
+        "file_encoding": "utf-16le"
+      },
+      "note": "从 soundlist.csv 提取背景音乐名。"
+    },
+    {
+      "provider": "from_systrans_ini",
+      "round": 2,
+      "enabled": true,
+      "params": {
+        "systrans_ini_filepath": "{rename_dir}/data/main/systrans.ini",
+        "file_encoding": "utf-16le"
+      },
+      "note": "从 systrans.ini 提取转场图片名。"
+    },
+    {
+      "provider": "scan_bgv_csv",
+      "round": 2,
+      "enabled": true,
+      "params": {
+        "voice_dir": "{rename_dir}/voice",
+        "file_encoding": "utf-16le"
+      },
+      "note": "扫描第一轮由 SCN 引用并重命名出的 bgv*.csv，生成背景语音候选。"
+    },
+    {
+      "provider": "scan_fgimage_stands",
+      "round": 2,
+      "enabled": true,
+      "params": {
+        "fgimage_dir": "{rename_dir}",
+        "file_encoding": "utf-16le"
+      },
+      "note": "扫描第一轮由 SCN 引用并重命名出的 .stand，生成角色 PBD 和 sinfo。"
+    },
+    {
+      "provider": "scan_fgimage_pbds",
+      "round": 3,
+      "enabled": true,
+      "params": {
+        "fgimage_dir": "{rename_dir}"
+      },
+      "note": "扫描由 scan_fgimage_stands 得到并重命名的角色 PBD，提取其中的 TLG/PNG 图层名。"
+    },
+    {
+      "provider": "scan_locale_files",
+      "round": 3,
+      "enabled": true,
+      "params": {
+        "locale_dir": "{rename_dir}/data/locale"
+      },
+      "note": "根据已经重命名的文件的 cn/en/tw/jp 地区版本推导其它地区版本。"
+    },
+    {
+      "provider": "scan_tjs_scripts_re",
+      "round": 3,
+      "enabled": false,
+      "params": {
+        "tjs_dir": "{rename_dir}/data",
+        "file_encoding": "utf-16le"
+      },
+      "note": "扫描已经重命名的未编译/已反编译 TJS 脚本字符串，提取更多文件引用；发现新 TJS 后可继续重复本轮。 不建议使用"
+    },
+    {
+      "provider": "scan_uipsd_multi_lang",
+      "round": 3,
+      "enabled": true,
+      "params": {
+        "uipsd_dir": "{rename_dir}/data/uipsd"
+      },
+      "note": "根据已重命名的 uipsd PBD/TLG 推导各地区与 pack/bg 变体；可与 scan_uipsd_pbds 交替多轮运行。"
+    },
+    {
+      "provider": "scan_missing_voices",
+      "round": 4,
+      "enabled": true,
+      "params": {
+        "voice_dirs": [
+          "{rename_dir}/voice",
+          "{rename_dir}/upgrade2",
+          "{rename_dir}/adult"
+        ],
+        "check_file_existence": true
+      },
+      "note": "根据已收集的语音编号序列推测缺号语音。"
+    },
+    {
+      "provider": "duplicate_lower",
+      "round": null,
+      "enabled": true,
+      "params": {},
+      "note": "最后为当前收集到的所有路径名和文件名补充小写副本。"
+    }
+  ]
+}

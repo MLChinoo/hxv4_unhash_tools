@@ -7,7 +7,7 @@ from plain_dict import PlainDict
 from plaintext_providers import register
 
 
-@register(name="duplicate_lower")
+@register(name="duplicate_lower", round=None)
 def collect(self: PlainDict):
     self.pathname_plaintexts.update((_.lower() for _ in self.pathname_plaintexts.copy()))
     self.filename_plaintexts.update((_.lower() for _ in self.filename_plaintexts.copy()))

@@ -18,7 +18,7 @@ from plaintext_providers import register
 logger = logging.getLogger(__name__)
 
 
-@register(name="scan_psb_and_decompile")
+@register(name="scan_psb_and_decompile", round=1)
 def collect(self: PlainDict, scn_dir: str):
     def is_psb_file(path) -> bool:
         path = Path(path)

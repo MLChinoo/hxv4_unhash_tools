@@ -6,7 +6,7 @@ from plain_dict import PlainDict
 from plaintext_providers import register
 
 
-@register(name="from_systrans_ini")
+@register(name="from_systrans_ini", round=2)
 def collect(self: PlainDict, systrans_ini_filepath, file_encoding: str):
     rules = set()
     with open(systrans_ini_filepath, mode="r", encoding=file_encoding) as f:

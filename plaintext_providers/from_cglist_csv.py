@@ -12,7 +12,7 @@ from plaintext_providers import register
 logger = logging.getLogger(__name__)
 
 
-@register(name="from_cglist_csv")
+@register(name="from_cglist_csv", round=2)
 def collect(self: PlainDict, cglist_csv_filepath: str, file_encoding: str = "utf-16le"):
     with open(cglist_csv_filepath, mode="r", encoding=file_encoding) as f:
         cglist_csv = csv.reader(f)

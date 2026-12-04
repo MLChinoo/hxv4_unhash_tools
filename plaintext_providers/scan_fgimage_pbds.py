@@ -15,7 +15,7 @@ from plaintext_providers import register
 logger = logging.getLogger(__name__)
 
 
-@register(name="scan_fgimage_pbds")
+@register(name="scan_fgimage_pbds", round=3, requires=("scan_fgimage_stands",))
 def collect(self: PlainDict, fgimage_dir: str):
     def is_valid_pbd(child: Path):
         if not (child.is_file() and child.suffix == ".pbd"):

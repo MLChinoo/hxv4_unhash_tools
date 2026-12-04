@@ -15,7 +15,7 @@ import utils.tjs_parser
 logger = logging.getLogger(__name__)
 
 
-@register(name="from_base_stage")
+@register(name="from_base_stage", round=2)
 def collect(self: PlainDict, base_stage_filepath: str, file_encoding: str):
     try:
         base_stage_json = utils.tjs_parser.load(

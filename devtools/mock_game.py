@@ -1,10 +1,13 @@
 """
-生成一个「被 hxv4 哈希过的」模拟游戏解包目录，用于在没有真实游戏文件时开发和测试界面。
+生成一个「被 hxv4 哈希过的」模拟游戏解包目录和对应的项目文件，用于在没有真实游戏文件时开发和测试界面。
 
-目录结构仿照 KrkrExtractForCxdecV2 的输出：<包名>/<路径哈希>/<文件哈希>。
-哈希与真实游戏一致（哈希只取决于名称字符串）。
+输出结构：
+    <输出目录>/
+        game/                 解包输出目录（rename_dir），结构仿照 KrkrExtractForCxdecV2：<包名>/<路径哈希>/<文件哈希>
+        mock.hxproj           项目文件
+        mock_manifest.json    哈希路径与明文路径的对照，供测试核对
 
-模拟数据刻意分成几类，用来体现多轮还原：
+哈希与真实游戏一致（哈希只取决于名称字符串）。模拟数据刻意分成几类，用来体现多轮还原：
 - 第一轮：已知的目录名和数据表文件名（cglist.csv 等）可直接还原；
 - 第二轮：读取第一轮还原出的数据表，推导出 CG、SD、BGM、转场图片等文件名；
 - 始终无法还原：语音、场景文件等需要真实依赖（PSB 反编译）才能获得的文件，保留哈希名。
@@ -17,30 +20,32 @@ import json
 import logging
 import shutil
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 
-from config import Config
 from core.hashing import get_backend, get_file_hash, get_path_hash, set_hashlib
-from plain_dict import PlainDict
+from core.project import Project, Step
 
 
 logger = logging.getLogger(__name__)
 
+GAME_DIR_NAME = "game"
+PROJECT_NAME = "mock.hxproj"
 MANIFEST_NAME = "mock_manifest.json"
 ENCODING = "utf-16le"
 
-CGLIST_CSV = """﻿# cg 鉴赏列表（模拟数据）
+CGLIST_CSV = """\ufeff# cg 鉴赏列表（模拟数据）
 thum_ev001,ev001a|ev001b
 thum_ev002,ev002a
 thum_sd001,sd001a01,sd001a02
 """
 
-SOUNDLIST_CSV = """﻿# bgm 列表（模拟数据）
+SOUNDLIST_CSV = """\ufeff# bgm 列表（模拟数据）
 bgm01,日常
 bgm02,夜
 """
 
-SYSTRANS_INI = """﻿# 转场规则（模拟数据）
+SYSTRANS_INI = """\ufeff# 转场规则（模拟数据）
 fade=rule_fade01:500
 wipe=rule_wipe01:300
 """
@@ -91,29 +96,62 @@ MOCK_LAYOUT: dict[str, dict[str, list[tuple[str, str | None]]]] = {
     },
 }
 
-# 第一轮可直接知道的目录名（scn/、aya/、mio/ 刻意不在其中，保持哈希状态）
+# 初始明文：已知目录名（scn/、aya/、mio/ 刻意不在其中，保持哈希状态）和数据表文件名
 KNOWN_PATHNAMES = ["main/", "evimage/", "thum/", "sd/", "rule/", "bgm/"]
 KNOWN_FILENAMES = ["cglist.csv", "soundlist.csv", "systrans.ini"]
 
 
-def generate_mock_game(target_dir: Path, force: bool = False) -> dict[str, str]:
-    """生成模拟目录，返回 {哈希相对路径: 明文相对路径} 并写入 mock_manifest.json。"""
+
+
+@dataclass
+class MockGame:
+    root: Path
+    game_dir: Path
+    project_path: Path
+    manifest: dict[str, str]  # 哈希相对路径 -> 明文相对路径（均相对 game_dir）
+
+
+def build_mock_project() -> Project:
+    def step(provider, round_no, **params):
+        result = Step.for_provider(provider, **params)
+        result.round = round_no
+        return result
+
+    main_dir = "{rename_dir}/data/main"
+    return Project(
+        name="模拟游戏",
+        rename_dir=GAME_DIR_NAME,
+        seed_pathnames=list(KNOWN_PATHNAMES),
+        seed_filenames=list(KNOWN_FILENAMES),
+        steps=[
+            step("scan_unhashed_directory", 1, base_dir="{rename_dir}"),
+            step("from_cglist_csv", 2, cglist_csv_filepath=f"{main_dir}/cglist.csv", file_encoding=ENCODING),
+            step("from_soundlist_csv", 2, soundlist_csv_filepath=f"{main_dir}/soundlist.csv", file_encoding=ENCODING),
+            step("from_systrans_ini", 2, systrans_ini_filepath=f"{main_dir}/systrans.ini", file_encoding=ENCODING),
+            Step.for_provider("duplicate_lower"),
+        ],
+    )
+
+
+def generate_mock_game(target_dir: Path, force: bool = False) -> MockGame:
+    """生成模拟目录和项目文件。目标目录非空时，只有 force=True 且它本身是模拟目录才会覆盖。"""
     if get_backend() is None:
         raise RuntimeError("哈希后端尚未初始化，请先调用 set_hashlib()。")
 
-    target_dir = Path(target_dir)
-    if target_dir.exists() and any(target_dir.iterdir()):
+    root = Path(target_dir).resolve()
+    if root.exists() and any(root.iterdir()):
         if not force:
-            raise FileExistsError(f"目标目录非空：{target_dir}（使用 force=True 覆盖）")
-        if not (target_dir / MANIFEST_NAME).is_file():
-            raise FileExistsError(f"目标目录不是模拟目录，拒绝覆盖：{target_dir}")
-        shutil.rmtree(target_dir)
-    target_dir.mkdir(parents=True, exist_ok=True)
+            raise FileExistsError(f"目标目录非空：{root}（使用 --force 覆盖）")
+        if not (root / MANIFEST_NAME).is_file():
+            raise FileExistsError(f"目标目录不是模拟目录，拒绝覆盖：{root}")
+        shutil.rmtree(root)
+    game_dir = root / GAME_DIR_NAME
+    game_dir.mkdir(parents=True)
 
     manifest: dict[str, str] = {}
     for archive, dirs in MOCK_LAYOUT.items():
         for pathname, files in dirs.items():
-            hashed_dir = target_dir / archive / get_path_hash(pathname)
+            hashed_dir = game_dir / archive / get_path_hash(pathname)
             hashed_dir.mkdir(parents=True, exist_ok=True)
             for filename, content in files:
                 hashed_file = hashed_dir / get_file_hash(filename)
@@ -121,33 +159,18 @@ def generate_mock_game(target_dir: Path, force: bool = False) -> dict[str, str]:
                     hashed_file.write_bytes(f"mock:{archive}/{pathname}{filename}".encode())
                 else:
                     hashed_file.write_text(content, encoding=ENCODING)
-                manifest[hashed_file.relative_to(target_dir).as_posix()] = f"{archive}/{pathname}{filename}"
+                manifest[hashed_file.relative_to(game_dir).as_posix()] = f"{archive}/{pathname}{filename}"
 
-    (target_dir / MANIFEST_NAME).write_text(
+    (root / MANIFEST_NAME).write_text(
         json.dumps({"hash_backend": get_backend().name, "files": manifest}, ensure_ascii=False, indent=2),
         encoding="UTF-8",
     )
-    return manifest
-
-
-def build_round_dictionary(config: Config, round_no: int) -> PlainDict:
-    """模拟数据各轮应使用的明文来源，相当于 Dracu 配置中各轮的链式调用。"""
-    game_dir = config.rename_dir
-    if round_no == 1:
-        return PlainDict(config=config, pathnames=KNOWN_PATHNAMES, filenames=KNOWN_FILENAMES)
-    if round_no == 2:
-        main_dir = game_dir / "data" / "main"
-        return (
-            PlainDict(config=config)
-            .from_cglist_csv(cglist_csv_filepath=main_dir / "cglist.csv", file_encoding=ENCODING)
-            .from_soundlist_csv(soundlist_csv_filepath=main_dir / "soundlist.csv", file_encoding=ENCODING)
-            .from_systrans_ini(systrans_ini_filepath=main_dir / "systrans.ini", file_encoding=ENCODING)
-        )
-    raise ValueError(f"模拟数据只有两轮，实际为：{round_no}")
+    project_path = build_mock_project().save(root / PROJECT_NAME)
+    return MockGame(root=root, game_dir=game_dir, project_path=project_path, manifest=manifest)
 
 
 def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(description="生成 hxv4 模拟游戏解包目录")
+    parser = argparse.ArgumentParser(description="生成 hxv4 模拟游戏解包目录和项目文件")
     parser.add_argument("target_dir", type=Path)
     parser.add_argument("--force", action="store_true", help="覆盖已有的模拟目录")
     args = parser.parse_args(argv)
@@ -155,11 +178,11 @@ def main(argv=None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     set_hashlib()
     try:
-        manifest = generate_mock_game(args.target_dir, force=args.force)
+        mock = generate_mock_game(args.target_dir, force=args.force)
     except FileExistsError as error:
         logger.error(error)
         return 1
-    logger.info(f"已生成 {len(manifest)} 个模拟文件：{args.target_dir.resolve()}")
+    logger.info(f"已生成 {len(mock.manifest)} 个模拟文件，项目文件：{mock.project_path}")
     return 0
 
 

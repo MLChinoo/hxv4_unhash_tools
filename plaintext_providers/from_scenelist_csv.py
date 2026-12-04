@@ -9,7 +9,7 @@ from plain_dict import PlainDict
 from plaintext_providers import register
 
 
-@register(name="from_scenelist_csv")
+@register(name="from_scenelist_csv", round=2)
 def collect(self: PlainDict, scenelist_csv_filepath, file_encoding: str = "utf-16le"):
     with open(scenelist_csv_filepath, mode="r", encoding=file_encoding) as f:
         scenelist_csv = csv.reader(f)

@@ -12,7 +12,7 @@ from plaintext_providers import register
 logger = logging.getLogger(__name__)
 
 
-@register(name="from_cxdecextractor_logs")
+@register(name="from_cxdecextractor_logs", round=1)
 def collect(self: PlainDict, directory_hash_log_filepath: str, filename_hash_log_filepath: str):
     directory_hash_log_filepath = Path(directory_hash_log_filepath)
     filename_hash_log_filepath = Path(filename_hash_log_filepath)

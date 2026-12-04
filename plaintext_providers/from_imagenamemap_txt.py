@@ -6,7 +6,7 @@ from plain_dict import PlainDict
 from plaintext_providers import register
 
 
-@register(name="from_imagenamemap_txt")
+@register(name="from_imagenamemap_txt", round=2)
 def collect(self: PlainDict, imagenamemap_txt_filepath, file_encoding: str = "utf-16le"):
     with open(imagenamemap_txt_filepath, mode="r", encoding=file_encoding) as f:
         content = f.read()

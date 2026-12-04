@@ -8,7 +8,7 @@ from plain_dict import PlainDict
 from plaintext_providers import register
 
 
-@register(name="from_imageevalmap_csv")
+@register(name="from_imageevalmap_csv", round=2)
 def collect(self: PlainDict, imageevalmap_csv_filepath, file_encoding: str = "utf-16le"):
     with open(imageevalmap_csv_filepath, mode="r", encoding=file_encoding) as f:
         imageevalmap_csv = csv.reader(f)

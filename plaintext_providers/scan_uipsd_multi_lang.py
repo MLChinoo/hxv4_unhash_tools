@@ -10,7 +10,7 @@ from plain_dict import PlainDict
 from plaintext_providers import register
 
 
-@register(name="scan_uipsd_multi_lang")
+@register(name="scan_uipsd_multi_lang", round=3, requires=("scan_uipsd_pbds",))
 def collect(self: PlainDict, uipsd_dir: str):
     uipsd_bases = set()
     for child in Path(uipsd_dir).rglob("*"):

@@ -9,7 +9,7 @@ from plaintext_providers import register
 from core.hashing import is_file_hash
 
 
-@register(name="scan_locale_files")
+@register(name="scan_locale_files", round=3)
 def collect(self: PlainDict, locale_dir: str):
     locale_suffixes = ["", "_cn", "_en", "_tw", "_jp"]
     locale_bases = set()

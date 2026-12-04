@@ -9,7 +9,7 @@ from plain_dict import PlainDict
 from plaintext_providers import register
 
 
-@register(name="scan_evimage_tlgrefs")
+@register(name="scan_evimage_tlgrefs", round=1)
 def collect(self: PlainDict, evimage_dir: str):
     for child in Path(evimage_dir).rglob("*"):
         if not child.is_file():

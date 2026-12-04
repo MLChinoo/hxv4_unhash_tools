@@ -15,7 +15,7 @@ from plaintext_providers import register
 logger = logging.getLogger(__name__)
 
 
-@register(name="from_replay_ks")
+@register(name="from_replay_ks", round=2)
 def collect(self: PlainDict, replay_ks_filepath, file_encoding: str = "utf-16le"):
     movie_names = ["op"]
     locales = ("", "jp_", "en_", "cn_", "tw_")

@@ -2,9 +2,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import QSettings
+import logging
+
+from PySide6.QtCore import QSettings, Qt
 from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import (
+    QDockWidget,
     QFileDialog,
     QHBoxLayout,
     QInputDialog,
@@ -18,15 +21,18 @@ from PySide6.QtWidgets import (
 
 from core.project import PROJECT_SUFFIX, ProjectError, list_templates
 from gui.document import ProjectDocument
+from gui.log_panel import LogPanel, QueueLogHandler, install_log_handler
 from gui.pages.pipeline_page import PipelinePage
 from gui.pages.placeholder import PlaceholderPage
+from gui.pages.run_page import RunPage
+from gui.runner import PipelineRunner
 
 
 APP_TITLE = "hxv4 unhash tools"
 MAX_RECENT = 8
 PROJECT_FILTER = f"hxv4 项目 (*{PROJECT_SUFFIX});;所有文件 (*)"
 
-# (导航名称, 计划实现的阶段)；流水线页已实现
+# (导航名称, 计划实现的阶段)；流水线页、预览与执行页已实现
 PAGES = (
     ("概览", 4),
     ("流水线", 2),
@@ -36,22 +42,35 @@ PAGES = (
     ("工具", 5),
 )
 PIPELINE_INDEX = 1
+RUN_INDEX = 2
 
 
 class MainWindow(QMainWindow):
-    def __init__(self, hash_backend_name: str, settings: QSettings | None = None, parent=None):
+    def __init__(
+        self,
+        hash_backend_name: str,
+        settings: QSettings | None = None,
+        log_handler: QueueLogHandler | None = None,
+        parent=None,
+    ):
         super().__init__(parent)
         self.settings = settings or QSettings()
         self.document = ProjectDocument(self)
-        self.resize(1180, 760)
+        self.runner = PipelineRunner(self)
+        if log_handler is None:
+            log_handler = install_log_handler()
+            self.destroyed.connect(lambda *_: logging.getLogger().removeHandler(log_handler))
+        self.resize(1180, 820)
 
         self.nav = QListWidget()
         self.nav.setFixedWidth(130)
         self.pages = QStackedWidget()
         self.pipeline_page = PipelinePage(self.document)
+        self.run_page = RunPage(self.document, self.runner, save_project=lambda: self.save())
+        implemented = {PIPELINE_INDEX: self.pipeline_page, RUN_INDEX: self.run_page}
         for index, (title, phase) in enumerate(PAGES):
             self.nav.addItem(title)
-            self.pages.addWidget(self.pipeline_page if index == PIPELINE_INDEX else PlaceholderPage(title, phase))
+            self.pages.addWidget(implemented.get(index) or PlaceholderPage(title, phase))
         self.nav.currentRowChanged.connect(self.pages.setCurrentIndex)
         self.nav.setCurrentRow(PIPELINE_INDEX)
 
@@ -63,6 +82,19 @@ class MainWindow(QMainWindow):
 
         self.backend_label = QLabel(f"哈希后端：{hash_backend_name}")
         self.statusBar().addPermanentWidget(self.backend_label)
+
+        self.log_panel = LogPanel(log_handler)
+        self.log_dock = QDockWidget("日志", self)
+        self.log_dock.setObjectName("log_dock")
+        self.log_dock.setWidget(self.log_panel)
+        self.log_dock.setFeatures(QDockWidget.DockWidgetFeature.DockWidgetMovable | QDockWidget.DockWidgetFeature.DockWidgetClosable)
+        self.addDockWidget(Qt.DockWidgetArea.BottomDockWidgetArea, self.log_dock)
+        self.resizeDocks([self.log_dock], [200], Qt.Orientation.Vertical)
+
+        # 执行重命名后，文件名变了，流水线页的状态点需要重新检查
+        self.runner.applyFinished.connect(lambda *_: self.pipeline_page.refresh())
+        self.runner.started.connect(lambda kind: self.statusBar().showMessage("正在预览…" if kind == "preview" else "正在执行重命名…"))
+        self.runner.stopped.connect(lambda _: self.statusBar().clearMessage())
 
         self._build_menus()
         self.document.dirtyChanged.connect(self._update_title)
@@ -94,6 +126,7 @@ class MainWindow(QMainWindow):
 
         view_menu = self.menuBar().addMenu("视图(&V)")
         view_menu.addAction(self._action("刷新步骤状态", self.pipeline_page.refresh, QKeySequence.StandardKey.Refresh))
+        view_menu.addAction(self.log_dock.toggleViewAction())
 
     def _fill_recent_menu(self) -> None:
         self.recent_menu.clear()
@@ -213,8 +246,25 @@ class MainWindow(QMainWindow):
         self.setWindowTitle(f"{self.document.display_name()}{location}[*] - {APP_TITLE}")
         self.setWindowModified(self.document.dirty)
 
+    def confirm_stop_running(self) -> bool:
+        """有任务在运行时询问是否取消并退出。返回 True 表示可以关闭。"""
+        if not self.runner.is_running:
+            return True
+        answer = QMessageBox.question(
+            self,
+            "正在运行",
+            "预览或重命名仍在进行。退出会先取消任务（已完成的重命名会保留）。确定退出吗？",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if answer != QMessageBox.StandardButton.Yes:
+            return False
+        self.runner.cancel()
+        self.runner.wait()
+        return True
+
     def closeEvent(self, event) -> None:
-        if self.confirm_discard():
+        if self.confirm_stop_running() and self.confirm_discard():
             event.accept()
         else:
             event.ignore()

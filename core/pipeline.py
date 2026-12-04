@@ -119,8 +119,12 @@ def collect(
         step_result = StepResult(provider=step.provider)
         before = (len(dictionary.pathname_plaintexts), len(dictionary.filename_plaintexts))
 
-        missing = project.missing_inputs(step)
-        if missing:
+        problems = project.step_problems(step)
+        missing = [] if problems else project.missing_inputs(step)
+        if problems:
+            step_result.error = "配置有误：" + "；".join(problems)
+            logger.error(f"跳过 {step.provider}：{step_result.error}")
+        elif missing:
             step_result.skipped = "输入不存在：" + "、".join(missing)
             logger.warning(f"跳过 {step.provider}：{step_result.skipped}")
         else:
@@ -275,6 +279,9 @@ class ExecuteResult:
     renamed_files: int = 0
     renamed_dirs: int = 0
     errors: list[tuple[RenameOp, str]] = field(default_factory=list)
+    # 执行中途被取消；已完成的重命名保留，剩余操作未执行
+    cancelled: bool = False
+    remaining: int = 0
 
 
 def execute_plan(
@@ -290,7 +297,13 @@ def execute_plan(
     total = len(plan.ops)
 
     for index, op in enumerate(plan.ops):
-        cancel()
+        try:
+            cancel()
+        except Cancelled:
+            result.cancelled = True
+            result.remaining = total - index
+            logger.warning(f"已取消：剩余 {result.remaining} 个重命名操作未执行")
+            break
         src = root / op.src
         dst = root / op.dst
         try:
@@ -324,7 +337,26 @@ class RoundResult:
     collected: CollectResult
     added: AddResult
     plan: RenamePlan
+    # 已并入新哈希的 HxNames 表（尚未保存）及其保存位置，供 apply_round 使用
+    table: HxNamesTable
+    hxnames_file: Path
     executed: ExecuteResult | None = None
+
+
+def apply_round(
+    result: RoundResult,
+    observer: Observer | None = None,
+    is_cancelled: Callable[[], bool] | None = None,
+) -> ExecuteResult:
+    """把一次预览的结果落地：先保存 HxNames，再按计划重命名。同一结果只能应用一次。"""
+    if result.executed is not None:
+        raise RuntimeError("该预览结果已经执行过")
+    cancel = make_cancel_check(is_cancelled)
+    cancel()
+    result.table.save(result.hxnames_file)
+    logger.info(f"已保存 HxNames：{result.hxnames_file}（共 {len(result.table)} 条）")
+    result.executed = execute_plan(result.plan, observer=observer, cancel=cancel)
+    return result.executed
 
 
 def run_round(
@@ -354,10 +386,10 @@ def run_round(
 
     observer.stage_started("plan")
     plan = build_plan(config.rename_dir, table, cancel=cancel)
-    result = RoundResult(round_no=round_no, collected=collected, added=added, plan=plan)
-
+    result = RoundResult(
+        round_no=round_no, collected=collected, added=added, plan=plan,
+        table=table, hxnames_file=config.hxnames_file,
+    )
     if not dry_run:
-        cancel()
-        table.save(config.hxnames_file)
-        result.executed = execute_plan(plan, observer=observer, cancel=cancel)
+        apply_round(result, observer=observer, is_cancelled=is_cancelled)
     return result

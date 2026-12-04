@@ -8,6 +8,7 @@ from core.pipeline import (
     CONFLICT_MERGE,
     CONFLICT_RENAMED,
     Cancelled,
+    apply_round,
     Observer,
     build_plan,
     execute_plan,
@@ -173,3 +174,41 @@ def test_final_paths_follow_later_dir_moves(hash_backend, tmp_path):
     assert finals == {"data/locale/cn/t.txt", "data/locale/cn", "data/locale"}
     execute_plan(plan)
     assert (root / "data" / "locale" / "cn" / "t.txt").is_file()
+
+
+def test_preview_then_apply_matches_direct_run(mock):
+    project = Project.load(mock.project_path)
+    preview = run_round(project, 1, dry_run=True)
+    assert not (mock.root / "HxNames.lst").exists()
+    executed = apply_round(preview)
+    assert executed.errors == [] and not executed.cancelled
+    assert (mock.game_dir / "data" / "main" / "cglist.csv").is_file()
+    assert HxNamesTable.load(mock.root / "HxNames.lst").path_hash_by_name.keys() >= {"main/", "bgm/"}
+    with pytest.raises(RuntimeError):
+        apply_round(preview)
+
+
+def test_cancel_during_execute_keeps_partial_result(mock):
+    from core.pipeline import apply_round
+
+    project = Project.load(mock.project_path)
+    preview = run_round(project, 1, dry_run=True)
+    calls = {"n": 0}
+
+    def cancel_after_three():
+        calls["n"] += 1
+        return calls["n"] > 4  # apply_round 自身检查一次，之后执行三个操作
+
+    executed = apply_round(preview, is_cancelled=cancel_after_three)
+    assert executed.cancelled
+    assert executed.renamed_files + executed.renamed_dirs == 3
+    assert executed.remaining == len(preview.plan.ops) - 3
+
+
+def test_invalid_step_is_reported_not_run(mock):
+    project = Project.load(mock.project_path)
+    bad = Step.for_provider("from_soundgain_csv")  # 必填参数为空
+    bad.round = 1
+    project.steps.insert(0, bad)
+    result = run_round(project, 1, dry_run=True)
+    assert result.collected.errors[0].error.startswith("配置有误")

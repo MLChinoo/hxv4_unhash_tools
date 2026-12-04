@@ -96,3 +96,33 @@ def test_dracu_template():
     cglist = next(s for s in project.steps if s.provider == "from_cglist_csv")
     assert cglist.params["cglist_csv_filepath"] == "{rename_dir}/data/main/cglist.csv"
     assert cglist.note
+
+
+def test_step_status_and_prerequisites(tmp_path):
+    from core.project import STATUS_DISABLED, STATUS_INVALID, STATUS_READY, STATUS_WAITING
+
+    (tmp_path / "game").mkdir()
+    project = Project(rename_dir="game", path=tmp_path / "p.hxproj")
+    step = Step.for_provider("from_cglist_csv", cglist_csv_filepath="{rename_dir}/cglist.csv")
+    assert project.step_status(step)[0] == STATUS_WAITING
+    (tmp_path / "game" / "cglist.csv").write_text("")
+    assert project.step_status(step) == (STATUS_READY, [])
+    step.params["cglist_csv_filepath"] = ""
+    assert project.step_status(step) == (STATUS_INVALID, ["缺少参数 cglist_csv_filepath"])
+    step.enabled = False
+    assert project.step_status(step)[0] == STATUS_DISABLED
+
+    pbds = Step.for_provider("scan_fgimage_pbds", fgimage_dir="{rename_dir}")
+    project.steps = [pbds]
+    assert project.missing_prerequisites(pbds) == ["scan_fgimage_stands"]
+    project.steps.insert(0, Step.for_provider("scan_fgimage_stands", fgimage_dir="{rename_dir}"))
+    assert project.missing_prerequisites(pbds) == []
+
+
+def test_steps_compare_by_identity():
+    a = Step.for_provider("duplicate_lower")
+    b = Step.from_json(a.to_json())
+    steps = [a, b]
+    assert steps.index(b) == 1
+    steps.remove(b)
+    assert steps == [a]

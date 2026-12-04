@@ -28,6 +28,11 @@ from plaintext_providers import (
 
 
 FORMAT_VERSION = 1
+
+STATUS_DISABLED = "disabled"  # 已停用
+STATUS_INVALID = "invalid"    # 配置有误（未知 provider、缺参数等）
+STATUS_WAITING = "waiting"    # 输入文件尚不存在，通常要等前面的轮次完成重命名
+STATUS_READY = "ready"        # 可以运行
 PROJECT_SUFFIX = ".hxproj"
 TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
 
@@ -36,8 +41,10 @@ class ProjectError(ValueError):
     """项目文件格式错误。"""
 
 
-@dataclass
+@dataclass(eq=False)
 class Step:
+    """一个明文来源步骤。按对象身份比较：内容相同的两个步骤（如复制出的步骤）仍是不同的步骤。"""
+
     provider: str
     # None 表示每一轮都运行（在该轮其它步骤之后，按列表顺序）
     round: int | None = 1
@@ -149,26 +156,52 @@ class Project:
 
     # ---------- 校验 ----------
 
+    def step_problems(self, step: Step) -> list[str]:
+        """步骤本身的配置问题（与文件是否存在无关）。停用的步骤不检查必填参数。"""
+        info = get_provider(step.provider)
+        if info is None:
+            return ["未知的 provider"]
+        problems = []
+        known = {p.name for p in info.params}
+        for unknown in sorted(set(step.params) - known):
+            problems.append(f"未知参数 {unknown}")
+        if step.enabled:
+            for param in info.params:
+                value = step.params.get(param.name)
+                if param.required and value in (None, "", []):
+                    problems.append(f"缺少参数 {param.name}")
+        return problems
+
+    def step_status(self, step: Step) -> tuple[str, list[str]]:
+        """返回 (状态, 说明)。状态为 STATUS_* 之一，供界面显示状态点。"""
+        problems = self.step_problems(step)
+        if not step.enabled:
+            return STATUS_DISABLED, problems
+        if problems:
+            return STATUS_INVALID, problems
+        missing = self.missing_inputs(step)
+        if missing:
+            return STATUS_WAITING, [f"输入尚不存在：{path}" for path in missing]
+        return STATUS_READY, []
+
+    def missing_prerequisites(self, step: Step) -> list[str]:
+        """step 依赖的 provider 中，没有在更早轮次启用的那些。"""
+        info = get_provider(step.provider)
+        if info is None or not info.requires:
+            return []
+        earlier = {
+            s.provider for s in self.steps
+            if s.enabled and s.round is not None and (step.round is None or s.round < step.round)
+        }
+        return [name for name in info.requires if name not in earlier]
+
     def validate(self) -> list[str]:
         """检查项目结构问题（不检查文件是否存在），返回问题描述列表。"""
         issues = []
         if not self.rename_dir:
             issues.append("未设置 rename_dir（解包输出目录）")
         for index, step in enumerate(self.steps, start=1):
-            prefix = f"步骤 {index}（{step.provider}）"
-            info = get_provider(step.provider)
-            if info is None:
-                issues.append(f"{prefix}：未知的 provider")
-                continue
-            known = {p.name for p in info.params}
-            for unknown in sorted(set(step.params) - known):
-                issues.append(f"{prefix}：未知参数 {unknown}")
-            if not step.enabled:
-                continue
-            for param in info.params:
-                value = step.params.get(param.name)
-                if param.required and value in (None, "", []):
-                    issues.append(f"{prefix}：缺少参数 {param.name}")
+            issues.extend(f"步骤 {index}（{step.provider}）：{problem}" for problem in self.step_problems(step))
         return issues
 
     def missing_inputs(self, step: Step) -> list[str]:

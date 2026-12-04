@@ -17,3 +17,19 @@ from core.hashing import set_hashlib
 @pytest.fixture
 def hash_backend():
     return set_hashlib()
+
+
+@pytest.fixture(autouse=True)
+def no_modal_dialogs(monkeypatch):
+    """测试中不允许弹出模态对话框（会卡住进程）：询问默认「放弃修改」，错误提示直接让测试失败。"""
+    try:
+        from PySide6.QtWidgets import QMessageBox
+    except ImportError:
+        return
+
+    def fail(_parent, title, text, *args, **kwargs):
+        raise AssertionError(f"意外的错误对话框：{title}：{text}")
+
+    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Discard)
+    monkeypatch.setattr(QMessageBox, "critical", fail)
+    monkeypatch.setattr(QMessageBox, "warning", fail)

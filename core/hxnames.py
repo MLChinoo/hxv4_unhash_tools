@@ -13,8 +13,35 @@ from core.hashing import get_file_hash, get_path_hash, is_file_hash, is_path_has
 logger = logging.getLogger(__name__)
 
 
+KIND_PATH = "path"
+KIND_FILE = "file"
+
+
 def normalize_name(name: str) -> str:
-    return name.strip().replace("﻿", "")
+    return name.strip().replace("\ufeff", "")
+
+
+def check_pathname(name: str) -> str | None:
+    """返回路径名的问题描述；合法时返回 None。"""
+    if not name.endswith("/"):
+        return "目录名必须以 / 结尾"
+    if ":" in name or "\n" in name:
+        return "不能包含 : 或换行"
+    return None
+
+
+def check_filename(name: str) -> str | None:
+    """返回文件名的问题描述；合法时返回 None。哈希只针对文件名本身，不含目录。"""
+    if "/" in name or "\\" in name:
+        return "文件名不能包含目录分隔符"
+    if ":" in name or "\n" in name:
+        return "不能包含 : 或换行"
+    return None
+
+
+def guess_kind(name: str) -> str:
+    """以 / 结尾的视为目录名，其余视为文件名。"""
+    return KIND_PATH if name.endswith("/") else KIND_FILE
 
 
 @dataclass
@@ -93,7 +120,7 @@ class HxNamesTable:
             name = normalize_name(raw)
             if not name or name in self.path_hash_by_name:
                 continue
-            if not name.endswith("/") or ":" in name or "\n" in name:
+            if check_pathname(name):
                 result.rejected.append(name)
                 continue
             result.new_pathnames[name] = get_path_hash(name)
@@ -103,7 +130,7 @@ class HxNamesTable:
             name = normalize_name(raw)
             if not name or name in self.file_hash_by_name:
                 continue
-            if "/" in name or "\\" in name or ":" in name or "\n" in name:
+            if check_filename(name):
                 result.rejected.append(name)
                 continue
             result.new_filenames[name] = get_file_hash(name)

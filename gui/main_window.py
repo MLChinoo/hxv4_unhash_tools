@@ -22,6 +22,9 @@ from PySide6.QtWidgets import (
 from core.project import PROJECT_SUFFIX, ProjectError, list_templates
 from gui.document import ProjectDocument
 from gui.log_panel import LogPanel, QueueLogHandler, install_log_handler
+from gui.pages.browser_page import BrowserPage
+from gui.pages.hxnames_page import HxNamesPage
+from gui.pages.overview_page import OverviewPage
 from gui.pages.pipeline_page import PipelinePage
 from gui.pages.placeholder import PlaceholderPage
 from gui.pages.run_page import RunPage
@@ -32,7 +35,7 @@ APP_TITLE = "hxv4 unhash tools"
 MAX_RECENT = 8
 PROJECT_FILTER = f"hxv4 项目 (*{PROJECT_SUFFIX});;所有文件 (*)"
 
-# (导航名称, 计划实现的阶段)；流水线页、预览与执行页已实现
+# (导航名称, 计划实现的阶段)；除「工具」外均已实现
 PAGES = (
     ("概览", 4),
     ("流水线", 2),
@@ -41,8 +44,11 @@ PAGES = (
     ("HxNames", 4),
     ("工具", 5),
 )
+OVERVIEW_INDEX = 0
 PIPELINE_INDEX = 1
 RUN_INDEX = 2
+BROWSER_INDEX = 3
+HXNAMES_INDEX = 4
 
 
 class MainWindow(QMainWindow):
@@ -67,7 +73,16 @@ class MainWindow(QMainWindow):
         self.pages = QStackedWidget()
         self.pipeline_page = PipelinePage(self.document)
         self.run_page = RunPage(self.document, self.runner, save_project=lambda: self.save())
-        implemented = {PIPELINE_INDEX: self.pipeline_page, RUN_INDEX: self.run_page}
+        self.overview_page = OverviewPage(self.document, self.runner)
+        self.browser_page = BrowserPage(self.document, self.runner)
+        self.hxnames_page = HxNamesPage(self.document, self.runner)
+        implemented = {
+            OVERVIEW_INDEX: self.overview_page,
+            PIPELINE_INDEX: self.pipeline_page,
+            RUN_INDEX: self.run_page,
+            BROWSER_INDEX: self.browser_page,
+            HXNAMES_INDEX: self.hxnames_page,
+        }
         for index, (title, phase) in enumerate(PAGES):
             self.nav.addItem(title)
             self.pages.addWidget(implemented.get(index) or PlaceholderPage(title, phase))
@@ -93,6 +108,9 @@ class MainWindow(QMainWindow):
 
         # 执行重命名后，文件名变了，流水线页的状态点需要重新检查
         self.runner.applyFinished.connect(lambda *_: self.pipeline_page.refresh())
+        self.overview_page.openDirectory.connect(self.show_directory)
+        self.hxnames_page.hxnamesChanged.connect(self.browser_page.mark_stale)
+        self.hxnames_page.hxnamesChanged.connect(self.overview_page.mark_stale)
         self.runner.started.connect(lambda kind: self.statusBar().showMessage("正在预览…" if kind == "preview" else "正在执行重命名…"))
         self.runner.stopped.connect(lambda _: self.statusBar().clearMessage())
 
@@ -238,6 +256,13 @@ class MainWindow(QMainWindow):
             return str(self.document.path.parent)
         recent = self.recent_files()
         return str(Path(recent[0]).parent) if recent else ""
+
+    # ---------- 页面 ----------
+
+    def show_directory(self, rel: str) -> None:
+        self.nav.setCurrentRow(BROWSER_INDEX)
+        if not self.browser_page.reveal(rel):
+            self.statusBar().showMessage(f"目录浏览中找不到：{rel}", 5000)
 
     # ---------- 窗口 ----------
 

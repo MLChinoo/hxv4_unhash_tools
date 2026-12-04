@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from core.history import history_path_for
 from core.pipeline import CONFLICT_MERGE, CONFLICT_RENAMED, OP_DIR, ExecuteResult, RenameOp, RoundResult, StepResult
 from gui.document import ProjectDocument
 from gui.runner import STAGE_LABELS, PipelineRunner
@@ -355,7 +356,8 @@ class RunPage(QWidget):
         )
         if answer != QMessageBox.StandardButton.Yes:
             return False
-        self.runner.start_apply(self.result)
+        path = self.document.path
+        self.runner.start_apply(self.result, history_path=history_path_for(path) if path else None)
         return True
 
     # ---------- 运行中 ----------

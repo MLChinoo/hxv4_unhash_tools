@@ -9,13 +9,20 @@
 """
 from __future__ import annotations
 
+import logging
 import threading
 import traceback
+from pathlib import Path
 
 from PySide6.QtCore import QObject, QThread, Signal
 
 from core.pipeline import Cancelled, ExecuteResult, Observer, RoundResult, StepResult, apply_round, run_round
+from core.history import HistoryEntry, append_history
 from core.project import Project, Step
+from core.scan import scan_stats
+
+
+logger = logging.getLogger(__name__)
 
 
 STAGE_LABELS = {
@@ -104,9 +111,26 @@ class PipelineRunner(QObject):
 
         self._start("preview", work)
 
-    def start_apply(self, result: RoundResult) -> None:
+    def start_apply(self, result: RoundResult, history_path: Path | None = None) -> None:
+        """执行预览结果；给出 history_path 时，完成后重新统计进度并记入运行历史。"""
+
         def work():
             executed: ExecuteResult = apply_round(result, observer=self._observer, is_cancelled=self._cancel.is_set)
+            if history_path is not None:
+                try:
+                    stats = scan_stats(result.plan.rename_dir)
+                    append_history(history_path, HistoryEntry.now(
+                        round_no=result.round_no,
+                        added_hashes=result.added.total,
+                        renamed_files=executed.renamed_files,
+                        renamed_dirs=executed.renamed_dirs,
+                        errors=len(executed.errors),
+                        cancelled=executed.cancelled,
+                        stats=stats,
+                    ))
+                    logger.info(f"还原进度：{stats.overall_ratio:.2%}（文件 {stats.restored_files}/{stats.total_files}）")
+                except OSError as error:
+                    logger.warning(f"运行历史保存失败：{error}")
             self.applyFinished.emit(result, executed)
 
         self._start("apply", work)

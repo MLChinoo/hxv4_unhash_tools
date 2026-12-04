@@ -178,3 +178,17 @@ def test_close_while_running_asks(qtbot, window, mock, monkeypatch):
     _say_yes(monkeypatch)
     assert window.confirm_stop_running() is True
     assert not window.runner.is_running
+
+
+def test_apply_records_history(qtbot, window, mock, monkeypatch):
+    from core.history import history_path_for, load_history
+
+    window.open_project(mock.project_path)
+    _preview(qtbot, window)
+    _say_yes(monkeypatch)
+    with qtbot.waitSignal(window.runner.stopped, timeout=15000):
+        window.run_page.apply()
+    entries = load_history(history_path_for(mock.project_path))
+    assert len(entries) == 1
+    assert entries[0].round_no == 1 and entries[0].renamed_files == 3
+    assert entries[0].stats.restored_files == 3

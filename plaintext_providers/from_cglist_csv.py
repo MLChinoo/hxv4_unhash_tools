@@ -73,7 +73,7 @@ def collect(self: PlainDict, cglist_csv_filepath: str, file_encoding: str = "utf
                                     f"{filename}{locale}.psb",
                                     f"{filename}{locale}_censored.psb",
                                     f"{filename}{locale}.png",
-                                    f"{filename}{locale}_censored.png"
+                                    f"{filename}{locale}_censored.png",
                                     
                                     f"thum_{filename}{locale}.png",
                                     f"thum_{filename}{locale}_censored.png",

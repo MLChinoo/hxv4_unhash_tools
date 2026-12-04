@@ -2,7 +2,7 @@
 生成一个「被 hxv4 哈希过的」模拟游戏解包目录，用于在没有真实游戏文件时开发和测试界面。
 
 目录结构仿照 KrkrExtractForCxdecV2 的输出：<包名>/<路径哈希>/<文件哈希>。
-哈希由当前哈希后端计算（Linux 上默认为 fake），因此生成的目录只能用同一后端还原。
+哈希与真实游戏一致（哈希只取决于名称字符串）。
 
 模拟数据刻意分成几类，用来体现多轮还原：
 - 第一轮：已知的目录名和数据表文件名（cglist.csv 等）可直接还原；
@@ -26,7 +26,6 @@ from plain_dict import PlainDict
 
 logger = logging.getLogger(__name__)
 
-PROJECT_DIR = Path(__file__).resolve().parents[1]
 MANIFEST_NAME = "mock_manifest.json"
 ENCODING = "utf-16le"
 
@@ -154,7 +153,7 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
 
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    set_hashlib(PROJECT_DIR / "binaries" / "KrkrHxv4Hash.dll")
+    set_hashlib()
     try:
         manifest = generate_mock_game(args.target_dir, force=args.force)
     except FileExistsError as error:

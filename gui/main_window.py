@@ -43,7 +43,4 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(central)
 
         self.backend_label = QLabel(f"哈希后端：{hash_backend_name}")
-        if hash_backend_name == "fake":
-            self.backend_label.setText("哈希后端：fake（仅供开发，结果与游戏不一致）")
-            self.backend_label.setStyleSheet("color: #a35a00;")
         self.statusBar().addPermanentWidget(self.backend_label)

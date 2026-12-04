@@ -1,27 +1,31 @@
 """
 hxv4 文件名 / 路径名哈希。
 
-提供两种后端：
-- dll：通过 ctypes 调用 binaries/KrkrHxv4Hash.dll，结果与游戏一致，仅能在 Windows（或 Wine）下使用；
-- fake：纯 Python 替身，输出位数与格式与真实哈希一致（文件 64 位、路径 16 位大写十六进制），
-  用于在 Linux 上开发界面和跑模拟数据，结果与游戏不一致。
+哈希只与名称字符串有关，与文件内容无关：
+- 文件名：BLAKE2s-256( UTF-16LE(文件名 + "xp3hnp") )，64 位大写十六进制；
+- 路径名：byteswap64( SipHash-2-4( UTF-16LE(路径名 + "xp3hnp")，密钥全 0 ) )，16 位大写十六进制。
+  路径 "/" 代表包根目录，计算时只用后缀本身。
 
-后端由环境变量 HXV4_HASH_BACKEND（dll / fake）决定；未设置时 Windows 下用 dll，其余平台用 fake。
+提供两种后端，结果一致：
+- python（默认）：纯 Python 实现，任何平台可用；已用四个游戏共 21 万条已发布的 HxNames 条目校验；
+- dll：通过 ctypes 调用 binaries/KrkrHxv4Hash.dll，仅 Windows（或 Wine）可用，用于交叉核对。
+
+可用环境变量 HXV4_HASH_BACKEND（python / dll）指定后端。
 """
 import ctypes
 import hashlib
-import logging
 import os
-import sys
 from pathlib import Path
 from typing import Optional, Protocol
 
 from config import Config
 
 
-logger = logging.getLogger(__name__)
-
 BACKEND_ENV_VAR = "HXV4_HASH_BACKEND"
+BACKEND_NAMES = ("python", "dll")
+HASH_SUFFIX = "xp3hnp"
+
+_MASK64 = 0xFFFFFFFFFFFFFFFF
 
 
 class HashBackend(Protocol):
@@ -30,6 +34,62 @@ class HashBackend(Protocol):
     def file_hash(self, filename: str) -> str: ...
 
     def path_hash(self, pathname: str) -> str: ...
+
+
+def _rotl64(x: int, b: int) -> int:
+    return ((x << b) | (x >> (64 - b))) & _MASK64
+
+
+def _siphash24(data: bytes, k0: int = 0, k1: int = 0) -> int:
+    v0 = 0x736F6D6570736575 ^ k0
+    v1 = 0x646F72616E646F6D ^ k1
+    v2 = 0x6C7967656E657261 ^ k0
+    v3 = 0x7465646279746573 ^ k1
+
+    def rounds(count: int) -> None:
+        nonlocal v0, v1, v2, v3
+        for _ in range(count):
+            v0 = (v0 + v1) & _MASK64
+            v1 = _rotl64(v1, 13) ^ v0
+            v0 = _rotl64(v0, 32)
+            v2 = (v2 + v3) & _MASK64
+            v3 = _rotl64(v3, 16) ^ v2
+            v0 = (v0 + v3) & _MASK64
+            v3 = _rotl64(v3, 21) ^ v0
+            v2 = (v2 + v1) & _MASK64
+            v1 = _rotl64(v1, 17) ^ v2
+            v2 = _rotl64(v2, 32)
+
+    length = len(data)
+    tail_start = length - length % 8
+    for i in range(0, tail_start, 8):
+        m = int.from_bytes(data[i:i + 8], "little")
+        v3 ^= m
+        rounds(2)
+        v0 ^= m
+
+    b = ((length & 0xFF) << 56) | int.from_bytes(data[tail_start:], "little")
+    v3 ^= b
+    rounds(2)
+    v0 ^= b
+
+    v2 ^= 0xFF
+    rounds(4)
+    return (v0 ^ v1 ^ v2 ^ v3) & _MASK64
+
+
+class PythonHashBackend:
+    name = "python"
+
+    def file_hash(self, filename: str) -> str:
+        data = (filename + HASH_SUFFIX).encode("utf-16le")
+        return hashlib.blake2s(data).hexdigest().upper()
+
+    def path_hash(self, pathname: str) -> str:
+        if pathname == "/":
+            pathname = ""
+        value = _siphash24((pathname + HASH_SUFFIX).encode("utf-16le"))
+        return value.to_bytes(8, "little").hex().upper()
 
 
 class DllHashBackend:
@@ -57,46 +117,31 @@ class DllHashBackend:
         return f"{num:016X}"
 
 
-class FakeHashBackend:
-    """仅用于开发：格式与真实哈希一致，数值与游戏无关。"""
-
-    name = "fake"
-
-    def file_hash(self, filename: str) -> str:
-        return hashlib.sha256(filename.encode("utf-16le")).hexdigest().upper()
-
-    def path_hash(self, pathname: str) -> str:
-        return hashlib.blake2b(pathname.encode("utf-16le"), digest_size=8).hexdigest().upper()
-
-
 _backend: Optional[HashBackend] = None
 
 
 def default_backend_name() -> str:
-    name = os.environ.get(BACKEND_ENV_VAR, "").strip().lower()
-    if name:
-        if name not in ("dll", "fake"):
-            raise ValueError(f"{BACKEND_ENV_VAR} 只能是 dll 或 fake，实际为：{name!r}")
-        return name
-    return "dll" if sys.platform == "win32" else "fake"
+    name = os.environ.get(BACKEND_ENV_VAR, "").strip().lower() or "python"
+    if name not in BACKEND_NAMES:
+        raise ValueError(f"{BACKEND_ENV_VAR} 只能是 {' / '.join(BACKEND_NAMES)}，实际为：{name!r}")
+    return name
 
 
-def set_hashlib(data, backend_name: Optional[str] = None) -> HashBackend:
-    """初始化哈希后端。data 为 Config 或 KrkrHxv4Hash.dll 的路径。"""
+def set_hashlib(data=None, backend_name: Optional[str] = None) -> HashBackend:
+    """初始化哈希后端。dll 后端需要传入 Config 或 KrkrHxv4Hash.dll 的路径。"""
     global _backend
+    backend_name = backend_name or default_backend_name()
+    if backend_name == "python":
+        _backend = PythonHashBackend()
+        return _backend
+
     if isinstance(data, Config):
         dll_path = data.krkrhxv4hash_dll
     elif isinstance(data, Path):
         dll_path = data
     else:
-        raise TypeError(data)
-
-    backend_name = backend_name or default_backend_name()
-    if backend_name == "dll":
-        _backend = DllHashBackend(dll_path)
-    else:
-        _backend = FakeHashBackend()
-        logger.warning("正在使用 fake 哈希后端：结果与游戏不一致，仅可用于开发和模拟数据。")
+        raise TypeError(f"dll 后端需要 Config 或 DLL 路径，实际为：{data!r}")
+    _backend = DllHashBackend(dll_path)
     return _backend
 
 

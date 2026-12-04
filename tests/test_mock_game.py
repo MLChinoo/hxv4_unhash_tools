@@ -20,16 +20,16 @@ def _progress(game_dir):
         manifest.write_bytes(data)
 
 
-def test_generate_refuses_non_mock_dir(fake_hash, tmp_path):
+def test_generate_refuses_non_mock_dir(hash_backend, tmp_path):
     (tmp_path / "something").write_text("x")
     with pytest.raises(FileExistsError):
         generate_mock_game(tmp_path, force=True)
 
 
-def test_two_rounds_restore_names(fake_hash, tmp_path):
+def test_two_rounds_restore_names(hash_backend, tmp_path):
     game_dir = tmp_path / "game"
     manifest = generate_mock_game(game_dir)
-    assert json.loads((game_dir / MANIFEST_NAME).read_text(encoding="UTF-8"))["hash_backend"] == "fake"
+    assert json.loads((game_dir / MANIFEST_NAME).read_text(encoding="UTF-8"))["hash_backend"] == "python"
 
     config = Config(project_dir=PROJECT_DIR, rename_dir=game_dir, hxnames_file=tmp_path / "HxNames.lst")
     before = _progress(game_dir)

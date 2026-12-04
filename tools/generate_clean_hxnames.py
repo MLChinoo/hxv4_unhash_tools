@@ -5,7 +5,7 @@
 import logging
 from pathlib import Path
 
-from utils.krkr_hxv4_hash import is_file_hash, is_path_hash
+from core.hashing import is_file_hash, is_path_hash
 from utils.logging_utils import configure_logging
 
 

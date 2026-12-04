@@ -2,7 +2,7 @@ from pathlib import Path
 
 
 class Config:
-    def __init__(self, project_dir, rename_dir):
+    def __init__(self, project_dir, rename_dir, hxnames_file=None):
         self.project_dir = Path(project_dir).resolve()
         self.rename_dir = Path(rename_dir)
 
@@ -14,7 +14,7 @@ class Config:
 
         self.temp_dir = self.project_dir / "temp"
         self.psb_type_cache_pkl = self.temp_dir / "psb_type_cache.pkl"
-        self.hxnames_file = self.project_dir / "HxNames.lst"
+        self.hxnames_file = Path(hxnames_file) if hxnames_file else self.project_dir / "HxNames.lst"
 
     def validate(self):
         if not self.rename_dir.is_dir():
@@ -33,4 +33,5 @@ class Config:
 
         self.temp_dir.mkdir(parents=True, exist_ok=True)
         self.psb_type_cache_pkl.touch(exist_ok=True)
+        self.hxnames_file.parent.mkdir(parents=True, exist_ok=True)
         self.hxnames_file.touch(exist_ok=True)

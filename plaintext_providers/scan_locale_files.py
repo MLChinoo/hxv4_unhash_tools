@@ -6,7 +6,7 @@ from pathlib import Path
 
 from plain_dict import PlainDict
 from plaintext_providers import register
-from utils.krkr_hxv4_hash import is_file_hash
+from core.hashing import is_file_hash
 
 
 @register(name="scan_locale_files")
